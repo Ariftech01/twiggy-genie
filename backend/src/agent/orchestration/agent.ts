@@ -22,6 +22,7 @@ export interface AgentResponse {
   conversationId: string;
   reply: string;
   provider: 'gemini' | 'openai' | 'local';
+  fallbackReason?: string;
   toolTraces: ToolTraceEntry[];
   preview?: Record<string, unknown> | null;
   cart?: Record<string, unknown> | null;
@@ -673,11 +674,18 @@ async function runGeminiAgent(
     { role: 'user', parts: [{ text: userMessage }] },
   ];
 
-  const functionDeclarations = GENIE_TOOLS.map((t) => ({
-    name: t.name,
-    description: t.description,
-    parameters: t.parameters,
-  }));
+  // Gemini v1beta rejects empty `properties: {}` on OBJECT parameters for zero-arg tools
+  const functionDeclarations = GENIE_TOOLS.map((t) => {
+    const props = (t.parameters as { properties?: Record<string, unknown> })?.properties ?? {};
+    if (Object.keys(props).length === 0) {
+      return { name: t.name, description: t.description };
+    }
+    return {
+      name: t.name,
+      description: t.description,
+      parameters: t.parameters,
+    };
+  });
 
   for (let step = 0; step < 6; step++) {
     const resp = await fetch(url, {
@@ -946,8 +954,15 @@ export async function runGenieAgent(
       result = await runLocalDeterministicAgent(user, message, history, emit);
     }
   } catch (err) {
-    console.warn(`[GenieAgent] ${provider} failed, falling back to local agent:`, err);
+    const rawMsg = err instanceof Error ? err.message : 'Provider call failed';
+    // Never leak API keys in diagnostics
+    const safeMsg = rawMsg
+      .replace(/key=[^&\s]+/gi, 'key=[REDACTED]')
+      .replace(/AIza[0-9A-Za-z_-]+/g, '[REDACTED]')
+      .slice(0, 240);
+    console.warn(`[GenieAgent] ${provider} failed, falling back to local agent:`, safeMsg);
     result = await runLocalDeterministicAgent(user, message, history, emit);
+    result.fallbackReason = safeMsg;
   }
 
   // Stream reply chunks progressively for great UX
