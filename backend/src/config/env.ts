@@ -34,7 +34,7 @@ export const env = {
     | 'openai'
     | 'auto',
   geminiApiKey: process.env.GEMINI_API_KEY || '',
-  geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+  geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
   openaiApiKey: process.env.OPENAI_API_KEY || '',
   openaiBaseUrl: (
     process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1'
