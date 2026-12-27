@@ -64,11 +64,12 @@ export function ProfilePage() {
     }
   };
 
+  const mcpBase = (api.baseUrl || window.location.origin.replace(':5173', ':4000')).replace(/\/$/, '');
   const mcpSnippet = JSON.stringify(
     {
       mcpServers: {
         twiggy: {
-          url: `${window.location.origin.replace(':5173', ':4000')}/mcp`,
+          url: `${mcpBase}/mcp`,
           headers: {
             Authorization: `Bearer ${token ?? 'YOUR_TOKEN'}`,
           },
